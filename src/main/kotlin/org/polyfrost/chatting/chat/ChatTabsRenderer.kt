@@ -22,36 +22,48 @@ object ChatTabsRenderer {
         val textY: Int,
     )
 
-    private const val HEIGHT = 12
+    internal const val HEIGHT = 12
+    internal const val LEFT_EDGE = 2
+    internal const val BOTTOM_EDGE = 14
+    internal const val TAB_GAP = 2
 
     fun isActive(): Boolean = ChattingConfig.chatTabs && ChatTabs.tabs.isNotEmpty()
+
+    fun tabScale(): Float = ChattingConfig.globalButtonScale
+
+    internal fun toLocalMouseX(mouseX: Double, scale: Double): Double = (mouseX - LEFT_EDGE) / scale
+
+    internal fun toLocalMouseY(mouseY: Double, screenHeight: Int, scale: Double): Double =
+        (mouseY - (screenHeight - BOTTOM_EDGE)) / scale
 
     fun views(mouseX: Int, mouseY: Int): List<View> {
         if (!isActive()) return emptyList()
         val mc = Minecraft.getInstance()
         val font = mc.font
-        val y = mc.window.guiScaledHeight - 26
+        val scale = tabScale().toDouble()
+        val localMouseX = toLocalMouseX(mouseX.toDouble(), scale)
+        val localMouseY = toLocalMouseY(mouseY.toDouble(), mc.window.guiScaledHeight, scale)
         val result = ArrayList<View>(ChatTabs.tabs.size)
-        var cursor = 4
+        var cursor = 0
         for (tab in ChatTabs.tabs) {
             val textWidth = font.width(tab.name)
-            val boxX = cursor - 2
+            val boxX = cursor
             val boxW = textWidth + 4
-            val hovered = mouseX >= boxX && mouseX < boxX + boxW && mouseY >= y && mouseY < y + HEIGHT
+            val hovered = localMouseX >= boxX && localMouseX < boxX + boxW && localMouseY >= -HEIGHT && localMouseY < 0.0
             result.add(
                 View(
                     x = boxX,
-                    y = y,
+                    y = -HEIGHT,
                     width = boxW,
                     height = HEIGHT,
                     name = tab.name,
                     backgroundColor = backgroundColor(hovered),
                     textColor = textColor(tab, hovered),
                     textX = boxX + (boxW - textWidth) / 2,
-                    textY = y + (HEIGHT - 8) / 2,
+                    textY = -HEIGHT + (HEIGHT - 8) / 2,
                 )
             )
-            cursor += 6 + textWidth
+            cursor += boxW + TAB_GAP
         }
         return result
     }
@@ -59,33 +71,58 @@ object ChatTabsRenderer {
     fun shadow(): Boolean = ChattingConfig.buttonShadow
 
     fun draw(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        val font = Minecraft.getInstance().font
+        val views = views(mouseX, mouseY)
+        if (views.isEmpty()) return
+        val mc = Minecraft.getInstance()
+        val font = mc.font
         val shadow = shadow()
-        for (v in views(mouseX, mouseY)) {
-            graphics.fill(v.x, v.y, v.x + v.width, v.y + v.height, v.backgroundColor)
+        val scale = tabScale()
+        val bottomY = mc.window.guiScaledHeight - BOTTOM_EDGE
+
+        //? if <1.21.6 {
+        /*graphics.pose().pushPose()
+        graphics.pose().translate(LEFT_EDGE.toFloat(), bottomY.toFloat(), 0f)
+        if (scale != 1f) graphics.pose().scale(scale, scale, 1f)
+        *///?} else {
+        graphics.pose().pushMatrix()
+        graphics.pose().translate(LEFT_EDGE.toFloat(), bottomY.toFloat())
+        if (scale != 1f) graphics.pose().scale(scale, scale)
+        //?}
+
+        for (v in views) {
+            if ((v.backgroundColor ushr 24) != 0) {
+                graphics.fill(v.x, v.y, v.x + v.width, v.y + v.height, v.backgroundColor)
+            }
             //? if >=26 {
             graphics.text(font, v.name, v.textX, v.textY, v.textColor, shadow)
             //?} else {
             /*graphics.drawString(font, v.name, v.textX, v.textY, v.textColor, shadow)
             *///?}
         }
+
+        //? if <1.21.6 {
+        /*graphics.pose().popPose()
+        *///?} else {
+        graphics.pose().popMatrix()
+        //?}
     }
 
     fun click(mouseX: Double, mouseY: Double, shift: Boolean): Boolean {
         if (!isActive()) return false
         val mc = Minecraft.getInstance()
         val font = mc.font
-        val y = mc.window.guiScaledHeight - 26
-        var cursor = 4
+        val scale = tabScale().toDouble()
+        val localMouseX = toLocalMouseX(mouseX, scale)
+        val localMouseY = toLocalMouseY(mouseY, mc.window.guiScaledHeight, scale)
+        if (localMouseY < -HEIGHT || localMouseY >= 0.0) return false
+        var cursor = 0
         for (tab in ChatTabs.tabs) {
-            val textWidth = font.width(tab.name)
-            val boxX = cursor - 2
-            val boxW = textWidth + 4
-            if (mouseX >= boxX && mouseX < boxX + boxW && mouseY >= y && mouseY < y + HEIGHT) {
+            val boxW = font.width(tab.name) + 4
+            if (localMouseX >= cursor && localMouseX < cursor + boxW) {
                 ChatTabs.click(tab, shift)
                 return true
             }
-            cursor += 6 + textWidth
+            cursor += boxW + TAB_GAP
         }
         return false
     }

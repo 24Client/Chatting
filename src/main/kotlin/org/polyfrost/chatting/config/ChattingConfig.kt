@@ -4,7 +4,12 @@ import org.polyfrost.compose.render.PolyColor
 import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.annotations.*
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.ChatScreen
+import org.polyfrost.oneconfig.api.ui.v1.keybind.BindNotInScreen
+import org.polyfrost.oneconfig.api.ui.v1.keybind.KeyModifiers
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
+import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindManager
+import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatDimensions
 import org.polyfrost.chatting.chat.ChatTabs
@@ -242,6 +247,14 @@ object ChattingConfig : Config(
     )
     var chatButtonHoveredBackgroundColor = PolyColor.rgba(255, 255, 255, 128)
 
+    @Slider(
+        title = "Chat Bar Button Scale", category = "Buttons",
+        description = "Scale of the chat bar buttons (Search, Screenshot, Clear History, Emoji Picker) and Chat Tabs (ALL, PARTY, GUILD, PM).",
+        min = 0.75f, max = 2.5f, step = 0.05f
+    )
+    var globalButtonScale = 1.0f
+        get() = if (modEnabled) field.coerceIn(0.75f, 2.5f) else 1.0f
+
     @Switch(
         title = "Button Shadow", category = "Buttons",
         description = "Enable shadow for message buttons."
@@ -385,6 +398,35 @@ object ChattingConfig : Config(
     )
     var hypixelOnlyChatTabs = true
 
+    @Keybind(
+        title = "Switch to All Chat", category = "Tabs",
+        description = "Switch the active chat tab to All Chat."
+    )
+    var switchToAllTabBind = KeybindHelper.builder().build()
+
+    @Keybind(
+        title = "Switch to Party Chat", category = "Tabs",
+        description = "Switch the active chat tab to Party Chat."
+    )
+    var switchToPartyTabBind = KeybindHelper.builder().build()
+
+    @Keybind(
+        title = "Switch to Guild Chat", category = "Tabs",
+        description = "Switch the active chat tab to Guild Chat."
+    )
+    var switchToGuildTabBind = KeybindHelper.builder().build()
+
+    @Keybind(
+        title = "Switch to Private Messages", category = "Tabs",
+        description = "Switch the active chat tab to Private Messages (PM)."
+    )
+    var switchToPmTabBind = KeybindHelper.builder().build()
+
+    private var registeredAllTabBind: OneConfigKeybind? = null
+    private var registeredPartyTabBind: OneConfigKeybind? = null
+    private var registeredGuildTabBind: OneConfigKeybind? = null
+    private var registeredPmTabBind: OneConfigKeybind? = null
+
     @Switch(
         title = "Chat Shortcuts", category = "Shortcuts"
     )
@@ -433,6 +475,72 @@ object ChattingConfig : Config(
         *///?}
     }
 
+    internal fun canTriggerTabBindInChatScreen(keyCodes: IntArray?, mouseBtns: IntArray?, mods: Byte): Boolean {
+        if (KeyModifiers.has(mods, KeyModifiers.CTRL) ||
+            KeyModifiers.has(mods, KeyModifiers.ALT) ||
+            KeyModifiers.has(mods, KeyModifiers.META)
+        ) {
+            return true
+        }
+        if (mouseBtns != null && mouseBtns.isNotEmpty()) return true
+        if (keyCodes != null && keyCodes.isNotEmpty() && keyCodes.all { it in 290..314 || it in 260..269 }) {
+            return true
+        }
+        return false
+    }
+
+    private fun currentScreen(): Any? {
+        val mc = Minecraft.getInstance() ?: return null
+        //? if >=26.2 {
+        return mc.gui?.screen()
+        //?} else {
+        /*return mc.screen
+        *///?}
+    }
+
+    private fun switchTabAction(tabName: String, fallbackPrefix: String?, allowInChat: Boolean): (Boolean) -> Boolean = { pressed ->
+        if (pressed) {
+            val screen = currentScreen()
+            val screenAllowed = screen == null || (allowInChat && screen is ChatScreen)
+            if (screenAllowed) {
+                ChatTabs.selectByName(tabName, fallbackPrefix)
+            }
+        }
+        false
+    }
+
+    private fun replaceTabKeybind(
+        old: OneConfigKeybind?,
+        src: OneConfigKeybind,
+        tabName: String,
+        fallbackPrefix: String?,
+    ): OneConfigKeybind? {
+        old?.let { KeybindManager.unregister(it) }
+        if (!src.isBound) return null
+        val allowInChat = canTriggerTabBindInChatScreen(src.keyCodes, src.mouseBtns, src.mods)
+        val action = switchTabAction(tabName, fallbackPrefix, allowInChat)
+        val bind = if (allowInChat) {
+            OneConfigKeybind(src.keyCodes, src.mouseBtns, src.mods, src.durationNanos, action).apply {
+                firesWhileTyping = true
+            }
+        } else {
+            BindNotInScreen(src.keyCodes, src.mouseBtns, src.mods, src.durationNanos, action)
+        }
+        return bind.also { KeybindManager.register(it) }
+    }
+
+    private fun refreshTabKeybinds() {
+        registeredAllTabBind = replaceTabKeybind(registeredAllTabBind, switchToAllTabBind, "ALL", null)
+        registeredPartyTabBind = replaceTabKeybind(registeredPartyTabBind, switchToPartyTabBind, "PARTY", "/pc ")
+        registeredGuildTabBind = replaceTabKeybind(registeredGuildTabBind, switchToGuildTabBind, "GUILD", "/gc ")
+        registeredPmTabBind = replaceTabKeybind(registeredPmTabBind, switchToPmTabBind, "PM", "/r ")
+    }
+
+    override fun initialize(byConfigManager: Boolean) {
+        super.initialize(byConfigManager)
+        refreshTabKeybinds()
+    }
+
     init {
         addDependency("rightClickCopyCtrl", "rightClickCopy")
         addDependency("chatCornerRadius", "roundedChatCorners")
@@ -442,6 +550,10 @@ object ChattingConfig : Config(
         addDependency("offsetNonPlayerMessages", "showChatHeads")
         addDependency("hideChatHeadOnConsecutiveMessages", "showChatHeads")
         addDependency("hypixelOnlyChatTabs", "chatTabs")
+        addDependency("switchToAllTabBind", "chatTabs")
+        addDependency("switchToPartyTabBind", "chatTabs")
+        addDependency("switchToGuildTabBind", "chatTabs")
+        addDependency("switchToPmTabBind", "chatTabs")
         addDependency("hypixelOnlyChatShortcuts", "chatShortcuts")
         hideIf("openChatShortcutsScreen", "chatShortcuts")
         addDependency("smoothScrollingMs", "smoothScrolling")
@@ -472,6 +584,10 @@ object ChattingConfig : Config(
         addCallback("smoothChat") { ChatImpressiveAnimationCompat.reevaluate() }
         addCallback("chatTabs") { ChatTabs.refresh(); TextTunnelsCompat.reevaluate() }
         addCallback("hypixelOnlyChatTabs") { ChatTabs.refresh(); TextTunnelsCompat.reevaluate() }
+        addCallback("switchToAllTabBind") { refreshTabKeybinds() }
+        addCallback("switchToPartyTabBind") { refreshTabKeybinds() }
+        addCallback("switchToGuildTabBind") { refreshTabKeybinds() }
+        addCallback("switchToPmTabBind") { refreshTabKeybinds() }
 
         disableAllUnless("modEnabled")
     }

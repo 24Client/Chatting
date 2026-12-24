@@ -39,6 +39,24 @@ Let the user keep Minecraft's global GUI Scale at one value (e.g. 2) while setti
 
 ---
 
+## Feature 5: Tab-Matched Chat Bar Buttons, Shared Scale & Zero-Alpha Background Skip
+1. Size and align the bottom-right global chat buttons (Search, Clear History, Screenshot) to match the `12px`-tall Chat Tabs (`ALL`, `PARTY`, `GUILD`, `PM`) and search bar (`12×12` padded box with centered `9×9` icon, flush at `y = height - 26 .. height - 14`, `2px` right margin, `2px` gaps) and expose `ChatButtons.globalButtonSize()` so PolyPlus's Emoji Picker button matches the exact same `12×12` padded layout.
+2. Add a "Chat Bar Button Scale" slider (`0.75x`–`2.5x`, step `0.05x`, default `1.0x`) under Buttons that scales the global chat buttons, Emoji Picker button, and Chat Tabs proportionally from the shared `12px` baseline, reserving matching horizontal space for the Search input box so enlarged buttons never overlap.
+3. Skip filling button and tab background quads when the configured RGBA color's alpha channel is 0.
+
+---
+
+## Feature 6: Chat Tab Hotkeys (All / Party / Guild / PM)
+1. Add four OneConfig keybinds under Tabs (dependent on Chat Tabs):
+   - `Switch to All Chat`
+   - `Switch to Party Chat`
+   - `Switch to Guild Chat`
+   - `Switch to Private Messages`
+2. Re-register loaded keybind actions cleanly on config initialize and keybind callbacks so bindings persist across restarts.
+3. Allow hotkeys to trigger in-game (no screen open), and also inside `ChatScreen` when bound to non-typing triggers (Ctrl/Alt/Meta combos, mouse buttons, or function/navigation keys) without hijacking normal typing when bound to plain printable keys.
+
+---
+
 ## Verification
-- Add unit tests for the Chat GUI Scale coordinate/clamping math and the sender-prefix stripping logic.
+- Add unit tests for the Chat GUI Scale coordinate/clamping math, global button and scaled chat tab math, tab hotkey filtering, and the sender-prefix stripping logic.
 - Verify with `:1.8.9:build` (including `MixinTest`, Checkstyle, ErrorProne, and Detekt).

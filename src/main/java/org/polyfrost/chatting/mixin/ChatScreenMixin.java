@@ -118,8 +118,6 @@ public abstract class ChatScreenMixin extends Screen {
 
     @Unique private static final int CHATTING$SEARCH_BOX_HEIGHT = 12;
     @Unique private static final int CHATTING$SEARCH_BOX_BOTTOM_MARGIN = 26;
-    @Unique private static final int CHATTING$GLOBAL_BUTTON_Y_OFFSET =
-            (CHATTING$SEARCH_BOX_HEIGHT - ChatButtons.BUTTON_WIDTH + 1) / 2;
     @Unique private static final int CHATTING$GLOBAL_TOOLTIP_GAP = 8;
     @Unique private static final String CHATTING$NO_CHAT_REPORTS_ID = "nochatreports";
     @Unique private static final String CHATTING$NO_CHAT_REPORTS_PACKAGE = "com.aizistral.nochatreports.";
@@ -141,7 +139,8 @@ public abstract class ChatScreenMixin extends Screen {
     private void chatting$initSearch(CallbackInfo ci) {
         if (!ChattingConfig.INSTANCE.getModEnabled()) return;
         int boxWidth = width / 4;
-        int buttonRow = 3 * (ChatButtons.BUTTON_WIDTH + 2) + 12;
+        int reservedButtons = Math.max(ChatButtons.globalButtonCount() + 1, 3);
+        int buttonRow = reservedButtons * ChatButtons.globalButtonStep() + ChatButtons.GLOBAL_BUTTON_RIGHT_EDGE + 4;
         EditBox box = new EditBox(this.font, width - boxWidth - buttonRow,
                 height - CHATTING$SEARCH_BOX_BOTTOM_MARGIN, boxWidth, CHATTING$SEARCH_BOX_HEIGHT, Component.empty());
         box.setMaxLength(100);
@@ -161,7 +160,8 @@ public abstract class ChatScreenMixin extends Screen {
     private void chatting$initSearch(CallbackInfo ci) {
         if (!ChattingConfig.INSTANCE.getModEnabled()) return;
         int boxWidth = width / 4;
-        int buttonRow = 3 * (ChatButtons.BUTTON_WIDTH + 2) + 12;
+        int reservedButtons = Math.max(ChatButtons.globalButtonCount() + 1, 3);
+        int buttonRow = reservedButtons * ChatButtons.globalButtonStep() + ChatButtons.GLOBAL_BUTTON_RIGHT_EDGE + 4;
         EditBox box = new EditBox(0, this.font, width - boxWidth - buttonRow,
                 height - CHATTING$SEARCH_BOX_BOTTOM_MARGIN, boxWidth, CHATTING$SEARCH_BOX_HEIGHT);
         box.setMaxLength(100);
@@ -510,15 +510,17 @@ public abstract class ChatScreenMixin extends Screen {
         *///?}
         ChatComponentAccessor acc = (ChatComponentAccessor) chat;
 
-        int x = width - 12;
-        int y = height - CHATTING$SEARCH_BOX_BOTTOM_MARGIN + CHATTING$GLOBAL_BUTTON_Y_OFFSET;
+        int buttonSize = ChatButtons.globalButtonSize();
+        int step = ChatButtons.globalButtonStep(buttonSize);
+        int x = ChatButtons.globalButtonRightX(width, buttonSize);
+        int y = ChatButtons.globalButtonY(height, buttonSize);
         if (cfg.getChatScreenshot()) {
-            chatting$globalButton(graphics, Textures.SCREENSHOT, x, y, mouseX, mouseY, CHATTING$SCREENSHOT_TOOLTIP,
+            chatting$globalButton(graphics, Textures.SCREENSHOT, x, y, buttonSize, mouseX, mouseY, CHATTING$SCREENSHOT_TOOLTIP,
                     () -> ChatScreenshot.copyImage(chatting$visibleLines(chat, acc)));
-            x -= ChatButtons.BUTTON_WIDTH + 2;
+            x -= step;
         }
         if (cfg.getChatDeleteHistory()) {
-            chatting$globalButton(graphics, Textures.DELETE, x, y, mouseX, mouseY, CHATTING$DELETE_HISTORY_TOOLTIP,
+            chatting$globalButton(graphics, Textures.DELETE, x, y, buttonSize, mouseX, mouseY, CHATTING$DELETE_HISTORY_TOOLTIP,
                     //? if > 1.8.9 {
                     () -> chat.clearMessages(false));
                     //?} else {
@@ -528,19 +530,20 @@ public abstract class ChatScreenMixin extends Screen {
                         acc.chatting$getAllMessages().clear();
                     });
                     *///?}
-            x -= ChatButtons.BUTTON_WIDTH + 2;
+            x -= step;
         }
         if (cfg.getChatSearch()) {
-            chatting$globalButton(graphics, Textures.SEARCH, x, y, mouseX, mouseY, CHATTING$SEARCH_TOOLTIP,
+            chatting$globalButton(graphics, Textures.SEARCH, x, y, buttonSize, mouseX, mouseY, CHATTING$SEARCH_TOOLTIP,
                     this::chatting$toggleSearch);
         }
     }
 
     @Unique
-    private void chatting$globalButton(Object graphics, Object icon, int x, int y, int mouseX, int mouseY,
+    private void chatting$globalButton(Object graphics, Object icon, int x, int y, int buttonSize, int mouseX, int mouseY,
                                        List<String> tooltip, Runnable action) {
-        if (chatting$button(graphics, icon, x, y, 1f, mouseX, mouseY, null, action)) {
-            chatting$setFixedTooltip(tooltip, x, y);
+        int iconSize = ChatButtons.globalButtonIconSize();
+        if (chatting$button(graphics, icon, x, y, buttonSize, iconSize, 1f, mouseX, mouseY, null, action)) {
+            chatting$setFixedTooltip(tooltip, x, y, buttonSize);
         }
     }
 
@@ -593,6 +596,12 @@ public abstract class ChatScreenMixin extends Screen {
     @Unique
     private boolean chatting$button(Object g0, Object icon, int localX, int localY, float scale,
                                     int mouseX, int mouseY, List<String> tooltip, Runnable action) {
+        return chatting$button(g0, icon, localX, localY, ChatButtons.BUTTON_WIDTH, ChatButtons.BUTTON_WIDTH, scale, mouseX, mouseY, tooltip, action);
+    }
+
+    @Unique
+    private boolean chatting$button(Object g0, Object icon, int localX, int localY, int buttonSize, int iconSize, float scale,
+                                    int mouseX, int mouseY, List<String> tooltip, Runnable action) {
         //? if >=26 {
         GuiGraphicsExtractor graphics = (GuiGraphicsExtractor) g0;
         //?} else {
@@ -601,14 +610,17 @@ public abstract class ChatScreenMixin extends Screen {
         ChattingConfig cfg = ChattingConfig.INSTANCE;
         int screenX = (int) (localX * scale);
         int screenY = (int) (localY * scale);
-        int screenSize = (int) (ChatButtons.BUTTON_WIDTH * scale);
+        int screenSize = (int) (buttonSize * scale);
         boolean hover = mouseX >= screenX && mouseX <= screenX + screenSize
                 && mouseY >= screenY && mouseY <= screenY + screenSize;
 
         int bg = (hover ? cfg.getChatButtonHoveredBackgroundColor() : cfg.getChatButtonBackgroundColor()).getArgb();
-        graphics.fill(localX, localY, localX + ChatButtons.BUTTON_WIDTH, localY + ChatButtons.BUTTON_WIDTH, bg);
+        if ((bg >>> 24) != 0) {
+            graphics.fill(localX, localY, localX + buttonSize, localY + buttonSize, bg);
+        }
         int color = (hover ? cfg.getChatButtonHoveredColor() : cfg.getChatButtonColor()).getArgb();
-        chatting$blit(graphics, icon, localX, localY, color);
+        int iconOffset = ChatButtons.globalButtonIconOffset(buttonSize, iconSize);
+        chatting$blit(graphics, icon, localX + iconOffset, localY + iconOffset, iconSize, color);
 
         if (hover) {
             if (tooltip != null) chatting$tooltip = tooltip;
@@ -618,13 +630,13 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Unique
-    private void chatting$setFixedTooltip(List<String> tooltip, int buttonX, int buttonY) {
+    private void chatting$setFixedTooltip(List<String> tooltip, int buttonX, int buttonY, int buttonSize) {
         if (tooltip == null || tooltip.isEmpty()) return;
         int textW = chatting$tooltipWidth(tooltip);
         int textH = chatting$tooltipHeight(tooltip);
         chatting$tooltip = tooltip;
         chatting$tooltipFixed = true;
-        chatting$tooltipX = buttonX + (ChatButtons.BUTTON_WIDTH - textW) / 2;
+        chatting$tooltipX = buttonX + (buttonSize - textW) / 2;
         chatting$tooltipY = buttonY - textH - CHATTING$GLOBAL_TOOLTIP_GAP;
     }
 
@@ -700,13 +712,12 @@ public abstract class ChatScreenMixin extends Screen {
     }
 
     @Unique
-    private void chatting$blit(Object g0, Object icon, int x, int y, int color) {
+    private void chatting$blit(Object g0, Object icon, int x, int y, int size, int color) {
         //? if >=26 {
         GuiGraphicsExtractor graphics = (GuiGraphicsExtractor) g0;
         //?} else {
         /*GuiGraphics graphics = (GuiGraphics) g0;
         *///?}
-        int size = ChatButtons.BUTTON_WIDTH;
         //? if <1.21.4 {
         /*RenderSystem.enableBlend();
         graphics.setColor(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, (color >>> 24) / 255f);

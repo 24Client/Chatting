@@ -8,6 +8,9 @@ import net.minecraft.network.chat.Component
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.polyfrost.chatting.chat.ChatTabs
+import org.polyfrost.chatting.chat.ChatTabsRenderer
+import org.polyfrost.chatting.config.ChattingConfig
+import org.polyfrost.oneconfig.api.ui.v1.keybind.KeyModifiers
 //? if = 1.8.9
 //import net.minecraft.text.LiteralText
 
@@ -165,5 +168,45 @@ class ChatTabsTest {
         val before = tab.toString()
         ChatTabs.applyVersion7Changes(tab)
         Assertions.assertEquals(before, tab.toString())
+    }
+
+    @Test
+    fun `findTab matches default names case-insensitively and falls back to command prefix`() {
+        val defaults = ChatTabs.defaultTabs()
+        Assertions.assertEquals("ALL", ChatTabs.findTab(defaults, "all")?.name)
+        Assertions.assertEquals("PARTY", ChatTabs.findTab(defaults, "party", "/pc ")?.name)
+        Assertions.assertEquals("GUILD", ChatTabs.findTab(defaults, "guild", "/gc ")?.name)
+        Assertions.assertEquals("PM", ChatTabs.findTab(defaults, "pm", "/r ")?.name)
+
+        val renamed = defaults.map { if (it.name == "PARTY") it.copy(name = "P") else it }
+        Assertions.assertEquals("P", ChatTabs.findTab(renamed, "PARTY", "/pc ")?.name)
+    }
+
+    @Test
+    fun `tab renderer local mouse coordinates align cleanly across scales`() {
+        val screenHeight = 270
+        // Scale 1.0: tab top is screenHeight - 26, bottom is screenHeight - 14, left is 2
+        Assertions.assertEquals(0.0, ChatTabsRenderer.toLocalMouseX(2.0, 1.0), 1e-9)
+        Assertions.assertEquals(-12.0, ChatTabsRenderer.toLocalMouseY(244.0, screenHeight, 1.0), 1e-9)
+        Assertions.assertEquals(0.0, ChatTabsRenderer.toLocalMouseY(256.0, screenHeight, 1.0), 1e-9)
+
+        // Scale 2.0: tab top is screenHeight - 14 - 24 = 232, bottom stays 256, 20 local px = 40 screen px
+        Assertions.assertEquals(20.0, ChatTabsRenderer.toLocalMouseX(42.0, 2.0), 1e-9)
+        Assertions.assertEquals(-12.0, ChatTabsRenderer.toLocalMouseY(232.0, screenHeight, 2.0), 1e-9)
+        Assertions.assertEquals(0.0, ChatTabsRenderer.toLocalMouseY(256.0, screenHeight, 2.0), 1e-9)
+    }
+
+    @Test
+    fun `tab hotkeys only fire inside ChatScreen for non-typing triggers`() {
+        // Modifier combos, mouse buttons, and function/navigation keys work inside ChatScreen
+        Assertions.assertTrue(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(49), null, KeyModifiers.ALT))
+        Assertions.assertTrue(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(80), null, KeyModifiers.CTRL))
+        Assertions.assertTrue(ChattingConfig.canTriggerTabBindInChatScreen(null, intArrayOf(3), KeyModifiers.NONE))
+        Assertions.assertTrue(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(295), null, KeyModifiers.NONE)) // F6
+
+        // Plain printable keys and Shift+letter must not hijack typing in ChatScreen
+        Assertions.assertFalse(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(80), null, KeyModifiers.NONE)) // P
+        Assertions.assertFalse(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(80), null, KeyModifiers.SHIFT)) // Shift+P
+        Assertions.assertFalse(ChattingConfig.canTriggerTabBindInChatScreen(intArrayOf(49), null, KeyModifiers.NONE)) // 1
     }
 }

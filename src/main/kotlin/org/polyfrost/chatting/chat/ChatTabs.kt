@@ -58,6 +58,23 @@ object ChatTabs {
         refresh()
     }
 
+    fun selectByName(targetName: String, fallbackPrefix: String? = null): Boolean {
+        if (!ChattingConfig.chatTabs || tabs.isEmpty()) return false
+        val match = findTab(tabs, targetName, fallbackPrefix) ?: return false
+        currentTabs.clear()
+        currentTabs.add(match)
+        refresh()
+        return true
+    }
+
+    internal fun findTab(tabList: List<ChatTab>, targetName: String, fallbackPrefix: String? = null): ChatTab? {
+        tabList.firstOrNull { it.name.equals(targetName, ignoreCase = true) }?.let { return it }
+        if (!fallbackPrefix.isNullOrEmpty()) {
+            tabList.firstOrNull { it.prefix.equals(fallbackPrefix, ignoreCase = true) }?.let { return it }
+        }
+        return null
+    }
+
     fun isSelected(tab: ChatTab): Boolean = currentTabs.contains(tab)
 
     fun refresh() {
