@@ -12,6 +12,8 @@ import org.polyfrost.oneconfig.api.hud.v1.LegacyHud
 import org.polyfrost.oneconfig.api.hud.v1.Section
 import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatDimensions
+//? if = 1.8.9
+//import org.polyfrost.chatting.chat.ChatGuiScale
 import org.polyfrost.chatting.config.ChattingConfig
 import kotlin.math.ceil
 
@@ -223,10 +225,26 @@ class ChatWindowHud : LegacyHud(
         fun chatScale(): Float = placed()?.frameScale ?: 1f
 
         @JvmStatic
-        fun chatTranslateX(): Float = placed()?.frameX ?: DEFAULT_LEFT
+        fun chatTranslateX(): Float {
+            val frameX = placed()?.frameX ?: return DEFAULT_LEFT
+            //? if = 1.8.9 {
+            /*if (ChatGuiScale.isOverridePushed()) {
+                return (frameX * ChatGuiScale.globalToChatCoordRatio(mc())).toFloat()
+            }
+            *///?}
+            return frameX
+        }
 
         @JvmStatic
-        fun chatTranslateY(): Float = placed()?.frameY ?: defaultTop()
+        fun chatTranslateY(): Float {
+            val frameY = placed()?.frameY ?: return defaultTop()
+            //? if = 1.8.9 {
+            /*if (ChatGuiScale.isOverridePushed()) {
+                return (frameY * ChatGuiScale.globalToChatCoordRatio(mc())).toFloat()
+            }
+            *///?}
+            return frameY
+        }
 
         @JvmStatic
         fun anchorLeft(): Float = DEFAULT_LEFT

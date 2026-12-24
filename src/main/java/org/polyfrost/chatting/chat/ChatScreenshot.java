@@ -75,10 +75,20 @@ public final class ChatScreenshot {
     }
 
     public static void copyText(List<GuiMessage.Line> lines, Component fullMessage) {
-        copyText(lines, fullMessage, false);
+        copyText(lines, fullMessage, false, false, null);
     }
 
     public static void copyText(List<GuiMessage.Line> lines, Component fullMessage, boolean keepFormatting) {
+        copyText(lines, fullMessage, keepFormatting, false, null);
+    }
+
+    public static void copyText(
+            List<GuiMessage.Line> lines,
+            Component fullMessage,
+            boolean keepFormatting,
+            boolean stripSender,
+            String knownSender
+    ) {
         if (fullMessage == null && lines.isEmpty()) {
             notifyError("Could not find chat message.");
             return;
@@ -91,8 +101,13 @@ public final class ChatScreenshot {
             text = fullMessage != null ? fullMessage.getString() : collect(lines);
             text = FORMATTING.matcher(text).replaceAll("");
         }
+        if (stripSender) {
+            text = ChatCopyText.stripSenderPrefix(text, knownSender);
+        }
         ClipboardHelper.setString(text);
-        notifySuccess("Copied to clipboard", text);
+        if (ChattingConfig.INSTANCE.getShowCopyNotification()) {
+            notifySuccess("Copied to clipboard", text);
+        }
     }
 
     private static String collectFormatted(List<GuiMessage.Line> lines) {
@@ -354,10 +369,20 @@ public final class ChatScreenshot {
     }
 
     public static void copyText(List<ChatMessage> lines, Component fullMessage) {
-        copyText(lines, fullMessage, false);
+        copyText(lines, fullMessage, false, false, null);
     }
 
     public static void copyText(List<ChatMessage> lines, Component fullMessage, boolean keepFormatting) {
+        copyText(lines, fullMessage, keepFormatting, false, null);
+    }
+
+    public static void copyText(
+            List<ChatMessage> lines,
+            Component fullMessage,
+            boolean keepFormatting,
+            boolean stripSender,
+            String knownSender
+    ) {
         if (fullMessage == null && lines.isEmpty()) {
             notifyError("Could not find chat message.");
             return;
@@ -370,8 +395,13 @@ public final class ChatScreenshot {
             text = fullMessage != null ? fullMessage.getString() : collect(lines);
             text = FORMATTING.matcher(text).replaceAll("");
         }
+        if (stripSender) {
+            text = ChatCopyText.stripSenderPrefix(text, knownSender);
+        }
         ClipboardHelper.setString(text);
-        notifySuccess("Copied to clipboard", text);
+        if (ChattingConfig.INSTANCE.getShowCopyNotification()) {
+            notifySuccess("Copied to clipboard", text);
+        }
     }
 
     private static String collectFormatted(List<ChatMessage> lines) {

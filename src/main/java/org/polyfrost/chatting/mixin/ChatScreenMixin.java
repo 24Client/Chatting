@@ -13,8 +13,10 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import org.polyfrost.chatting.chat.ChatButtons;
+import org.polyfrost.chatting.chat.ChatHeads;
 import org.polyfrost.chatting.chat.ChatHover;
 import org.polyfrost.chatting.chat.ChatScreenshot;
 import org.polyfrost.chatting.chat.ChatSearch;
@@ -49,7 +51,9 @@ import net.minecraft.client.gui.GuiGraphics;
 //? if <1.21.4
 //import com.mojang.blaze3d.systems.RenderSystem;
 //? if = 1.8.9 {
-/*import org.polyfrost.oneconfig.api.platform.v1.Keys;
+/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import org.polyfrost.oneconfig.api.platform.v1.Keys;
 import org.polyfrost.oneconfig.api.platform.v1.Platform;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 *///?}
@@ -96,6 +100,7 @@ public abstract class ChatScreenMixin extends Screen {
             "§b§lNORMAL CLICK§r §8- §7Full Message",
             "§b§l" + CHATTING$SHORTCUT_KEY + " CLICK§r §8- §7Single Line",
             "§b§lSHIFT CLICK§r §8- §7Screenshot Message",
+            "§b§lSHIFT RIGHT CLICK§r §8- §7Message Without Sender",
             "",
             "§e§lModifiers",
             "§b§l" + (CHATTING$MAC ? "OPTION" : "ALT") + "§r §8- §7Formatting Codes"
@@ -263,6 +268,19 @@ public abstract class ChatScreenMixin extends Screen {
     private void chatting$renderTabsLayer(int mouseX, int mouseY, float delta, CallbackInfo ci) {
         ChatTabsRenderer.INSTANCE.draw(new GuiGraphics(), mouseX, mouseY);
     }
+
+    @WrapOperation(
+            method = "render",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/ChatScreen;fill(IIIII)V", ordinal = 0)
+    )
+    private void chatting$customInputBackground(int x1, int y1, int x2, int y2, int color, Operation<Void> original) {
+        if (ChattingConfig.INSTANCE.getModEnabled() && ChattingConfig.INSTANCE.getCustomInputBackground()) {
+            int custom = ChattingConfig.INSTANCE.getInputBackgroundColor().getArgb();
+            if ((custom >>> 24) == 0) return;
+            color = custom;
+        }
+        original.call(x1, y1, x2, y2, color);
+    }
     *///?}
 
     //? if >=26.4 {
@@ -359,8 +377,11 @@ public abstract class ChatScreenMixin extends Screen {
 
         int slot = 0;
         if (cfg.getChatCopy()) {
-            chatting$button(graphics, Textures.COPY, stripStart + slot * (ChatButtons.BUTTON_WIDTH + ChatButtons.BUTTON_GAP), top,
+            boolean hovered = chatting$button(graphics, Textures.COPY, stripStart + slot * (ChatButtons.BUTTON_WIDTH + ChatButtons.BUTTON_GAP), top,
                     chatScale, mx, by, CHATTING$COPY_TOOLTIP, () -> chatting$copyAction(acc, messageIndex, lineIndex));
+            if (hovered && !rightClickCopies && chatting$rightClicked && chatting$shiftHeld) {
+                chatting$copyLine(acc, messageIndex, lineIndex);
+            }
             slot++;
         }
         if (cfg.getChatDelete()) {
@@ -394,7 +415,32 @@ public abstract class ChatScreenMixin extends Screen {
 
     @Unique
     private void chatting$copyLine(ChatComponentAccessor acc, int messageIndex, int lineIndex) {
-        ChatScreenshot.copyText(chatting$entryLines(acc, messageIndex), chatting$messageForLine(acc, lineIndex), false);
+        //~ if =1.8.9 'GuiMessage.Line' -> 'ChatMessage'
+        List<GuiMessage.Line> entryLines = chatting$entryLines(acc, messageIndex);
+        Component fullMessage = chatting$messageForLine(acc, lineIndex);
+        String knownSender = chatting$shiftHeld ? chatting$senderForEntry(entryLines, fullMessage) : null;
+        ChatScreenshot.copyText(entryLines, fullMessage, chatting$altHeld, chatting$shiftHeld, knownSender);
+    }
+
+    @Unique
+    //~ if =1.8.9 'GuiMessage.Line' -> 'ChatMessage'
+    private String chatting$senderForEntry(List<GuiMessage.Line> entryLines, Component fullMessage) {
+        //~ if =1.8.9 'GuiMessage.Line' -> 'ChatMessage'
+        for (GuiMessage.Line line : entryLines) {
+            PlayerInfo info = ((ChatLineHook) (Object) line).chatting$getPlayerInfo();
+            if (info != null && info.getProfile() != null) {
+                //~ if <1.21.10 'name()' -> 'getName()'
+                return info.getProfile().name();
+            }
+        }
+        if (fullMessage != null) {
+            PlayerInfo detected = ChatHeads.INSTANCE.detect(fullMessage);
+            if (detected != null && detected.getProfile() != null) {
+                //~ if <1.21.10 'name()' -> 'getName()'
+                return detected.getProfile().name();
+            }
+        }
+        return null;
     }
 
     @Unique

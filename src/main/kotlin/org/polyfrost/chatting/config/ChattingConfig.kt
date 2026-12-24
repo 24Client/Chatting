@@ -59,6 +59,18 @@ object ChattingConfig : Config(
     var hoveredChatBackgroundColor = PolyColor.rgba(80, 80, 80, 128)
 
     @Switch(
+        title = "Custom Input Background", category = "General",
+        description = "Use a custom background color for the chat input box."
+    )
+    var customInputBackground = false
+
+    @Color(
+        title = "Input Background Color", category = "General",
+        description = "The background color of the chat input box. Set alpha to 0 to hide the input bar background."
+    )
+    var inputBackgroundColor = PolyColor.rgba(0, 0, 0, 128)
+
+    @Switch(
         title = "Rounded Chat Corners", category = "General",
         description = "Round the outer corners of the chat message block."
     )
@@ -97,6 +109,13 @@ object ChattingConfig : Config(
 
     @Include
     var chatWindowLockMigrated = false
+
+    @Dropdown(
+        title = "Chat GUI Scale", category = "Chat Window",
+        options = ["Vanilla", "1x", "2x", "3x", "4x", "5x", "6x", "Auto"],
+        description = "Independent GUI scale for chat messages and the chat input box without changing the global GUI scale. Composes with Minecraft's Chat Scale slider."
+    )
+    var chatGuiScale = 0
 
     @Switch(
         title = "Custom Chat Width", category = "Chat Window",
@@ -256,6 +275,12 @@ object ChattingConfig : Config(
     var rightClickCopyCtrl = true
 
     @Switch(
+        title = "Show Copy Notification", category = "Buttons",
+        description = "Show a popup notification when copying a chat message to the clipboard."
+    )
+    var showCopyNotification = true
+
+    @Switch(
         title = "Delete Chat Message Button", category = "Buttons",
         description = "Enable deleting individual chat messages via a button."
     )
@@ -412,6 +437,7 @@ object ChattingConfig : Config(
         addDependency("rightClickCopyCtrl", "rightClickCopy")
         addDependency("chatCornerRadius", "roundedChatCorners")
         addDependency("unfocusedChatBackgroundColor", "separateUnfocusedBackground")
+        addDependency("inputBackgroundColor", "customInputBackground")
         addDependency("fadeTime", "fade")
         addDependency("offsetNonPlayerMessages", "showChatHeads")
         addDependency("hideChatHeadOnConsecutiveMessages", "showChatHeads")
@@ -430,7 +456,7 @@ object ChattingConfig : Config(
         addDependency("focusedChatHeight", "customChatHeight")
         addDependency("unfocusedChatHeight", "customChatHeight")
 
-        for (option in listOf("customChatWidth", "chatWidth", "customChatHeight", "focusedChatHeight", "unfocusedChatHeight")) {
+        for (option in listOf("chatGuiScale", "customChatWidth", "chatWidth", "customChatHeight", "focusedChatHeight", "unfocusedChatHeight")) {
             addCallback(option) { ChatDimensions.refresh() }
         }
         addCallback("modEnabled") {

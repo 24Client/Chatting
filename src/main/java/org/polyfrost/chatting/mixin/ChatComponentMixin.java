@@ -56,13 +56,15 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 //?}
 //? if = 1.8.9 {
-/*import com.llamalad7.mixinextras.sugar.Local;
+/*import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.gui.GuiElement;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.render.platform.GlStateManager;
 import org.lwjgl.input.Mouse;
+import org.polyfrost.chatting.chat.ChatGuiScale;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
@@ -116,17 +118,38 @@ public class ChatComponentMixin implements ChatComponentHook {
 
     @Inject(method = "getWidth()I", at = @At("HEAD"), cancellable = true)
     private void chatting$width(CallbackInfoReturnable<Integer> cir) {
+        //? if = 1.8.9 {
+        /*boolean scaleActive = ChatGuiScale.resolveScale() != ChatGuiScale.NO_OVERRIDE;
+        if (!ChattingConfig.INSTANCE.getCustomChatWidth() && !scaleActive) return;
+        int width = ChatDimensions.width();
+        if (scaleActive) {
+            width = ChatGuiScale.clampChatWidth(width, ChatGuiScale.scaledWidth(minecraft));
+        }
+        cir.setReturnValue(width);
+        *///?} else {
         if (ChattingConfig.INSTANCE.getCustomChatWidth()) {
             cir.setReturnValue(ChatDimensions.width());
         }
+        //?}
     }
 
     @Inject(method = "getHeight()I", at = @At("HEAD"), cancellable = true)
     private void chatting$height(CallbackInfoReturnable<Integer> cir) {
         boolean focused = ((ChatComponent) (Object) this).isChatFocused();
         boolean peeking = Chatting.INSTANCE.getPeeking() && !focused;
+        //? if = 1.8.9 {
+        /*boolean scaleActive = ChatGuiScale.resolveScale() != ChatGuiScale.NO_OVERRIDE;
+        if (!peeking && !ChattingConfig.INSTANCE.getCustomChatHeight() && !scaleActive) return;
+        int height = ChatDimensions.height(focused || peeking);
+        if (scaleActive) {
+            float vanillaChatScale = ((ChatComponentAccessor) this).chatting$getScale();
+            height = ChatGuiScale.clampChatHeight(height, ChatGuiScale.scaledHeight(minecraft), vanillaChatScale);
+        }
+        cir.setReturnValue(height);
+        *///?} else {
         if (!peeking && !ChattingConfig.INSTANCE.getCustomChatHeight()) return;
         cir.setReturnValue(ChatDimensions.height(focused || peeking));
+        //?}
     }
 
     //? if >=1.21.11 <26 {
@@ -542,6 +565,20 @@ public class ChatComponentMixin implements ChatComponentHook {
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;pushMatrix()V", ordinal = 0, shift = At.Shift.AFTER))
     private void chatting$translateNewMessage(int ticks, CallbackInfo ci) {
         GlStateManager.translatef(0f, SmoothChat.INSTANCE.translateY(hasNewMessagesSinceScroll), 0f);
+    }
+
+    @WrapMethod(method = "getMessageAt")
+    private Component chatting$scaleGetMessageAt(int x, int y, Operation<Component> original) {
+        int scale = ChatGuiScale.resolveScale();
+        if (scale == ChatGuiScale.NO_OVERRIDE) {
+            return original.call(x, y);
+        }
+        int prev = ChatGuiScale.pushScale(scale);
+        try {
+            return original.call(x, y);
+        } finally {
+            ChatGuiScale.popOverride(prev);
+        }
     }
 
     @ModifyVariable(method = "getMessageAt", at = @At("HEAD"), argsOnly = true, ordinal = 0)

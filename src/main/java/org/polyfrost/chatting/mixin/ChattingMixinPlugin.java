@@ -25,8 +25,13 @@ public class ChattingMixinPlugin implements IMixinConfigPlugin {
         //?}
         //? if <1.21.11
         //mixins.add("TextShadowMixin");
-        //? if = 1.8.9
-        //mixins.add("MinecraftMixin");
+        //? if = 1.8.9 {
+        /*mixins.add("MinecraftMixin");
+        mixins.add("ChatScaleWindowMixin");
+        mixins.add("ChatScaleGameRendererMixin");
+        mixins.add("ChatScaleGameGuiMixin");
+        mixins.add("ChatScaleMinecraftMixin");
+        *///?}
         //? if > 1.8.9
         mixins.add("MainMixin");
         if (FabricLoader.getInstance().isModLoaded("text_tunnels")) {
